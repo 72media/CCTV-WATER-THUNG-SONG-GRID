@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CCTV WATER THUNG SONG | ระบบจัดการน้ำเทศบาลเมืองทุ่งสง</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<style>
+:root {
+    --primary: #0ea5e9;
+    --primary-dark: #0284c7;
+    --bg-dark: #0f172a;
+    --bg-card: rgba(30, 41, 59, 0.95);
+    --text-primary: #f1f5f9;
+    --border: rgba(148, 163, 184, 0.2);
+    --danger: #ef4444;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-dark); color: var(--text-primary); overflow: hidden; }
+
+/* Header & Navigation */
+#header {
+    position: absolute; top: 0; left: 0; right: 0; height: 75px;
+    background: linear-gradient(90deg, #0f172a 0%, rgba(14, 165, 233, 0.15) 100%);
+    border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 2000; backdrop-filter: blur(10px);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { height: 45px; }
+.brand-text { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.5px; }
+
+.header-tools { display: flex; gap: 10px; align-items: center; }
+.btn-main { padding: 10px 18px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+.btn-weather { background: rgba(14, 165, 233, 0.1); color: var(--primary); border: 1px solid var(--primary); }
+.btn-grid { background: var(--primary); color: white; }
+.btn-main:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); }
+
+/* Weather Dashboard UI */
+#weatherModal {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.9); z-index: 10005;
+    display: none; align-items: center; justify-content: center; backdrop-filter: blur(12px);
+}
+.weather-card {
+    background: linear-gradient(165deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 32px;
+    width: 95%; max-width: 550px; padding: 35px; position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+}
+.temp-big { font-size: 64px; font-weight: 800; color: #fff; line-height: 1; margin: 10px 0; }
+.weather-badge { background: rgba(14, 165, 233, 0.15); color: var(--primary); padding: 6px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; display: inline-block; }
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 25px 0; }
+.stat-box { background: rgba(255, 255, 255, 0.03); padding: 15px; border-radius: 20px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.05); }
+.forecast-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; }
+.forecast-item { min-width: 100px; background: rgba(255, 255, 255, 0.03); padding: 15px 10px; border-radius: 20px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.05); }
+
+/* Map & Sidebar */
+#map { position: absolute; top: 75px; bottom: 260px; left: 0; right: 0; z-index: 1; }
+.map-switcher { position: absolute; top: 90px; right: 20px; z-index: 1000; background: var(--bg-card); border-radius: 12px; padding: 6px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.map-btn { padding: 10px 15px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; font-size: 12px; font-weight: bold; text-align: left; }
+.map-btn.active { border-color: var(--primary); color: var(--primary); background: rgba(14, 165, 233, 0.1); }
+
+#sidebar { position: absolute; top: 90px; left: 15px; width: 350px; background: var(--bg-card); border-radius: 16px; z-index: 3000; border: 1px solid var(--border); overflow: hidden; transition: 0.3s; }
+#sidebar.collapsed { max-height: 56px; }
+#sideHeader { padding: 16px 20px; cursor: pointer; display: flex; justify-content: space-between; font-weight: 700; background: rgba(255,255,255,0.02); }
+#cameraList { max-height: 40vh; overflow-y: auto; }
+.camera-item { padding: 14px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+.camera-item:hover { background: rgba(14, 165, 233, 0.1); }
+.camera-item small { color: var(--primary); display: block; margin-top: 4px; font-family: monospace; }
+
+/* Grid 3x2 Overlay */
+#gridOverlay { position: fixed; inset: 0; background: #000; z-index: 9999; display: none; padding: 20px; padding-top: 90px; }
+.grid-layout { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 15px; height: 100%; }
+.grid-box { background: #111; border-radius: 16px; border: 1px solid #333; position: relative; overflow: hidden; }
+.grid-box video { width: 100%; height: 100%; object-fit: cover; }
+.grid-label { position: absolute; top: 12px; left: 220px; background: rgba(0,0,255,0.7); padding: 5px 12px; border-radius: 8px; font-size: 12px; z-index: 10; border: 1px solid rgba(255,255,255,0.1); }
+.grid-actions { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 8px; z-index: 10; }
+.btn-action { padding: 7px 12px; border-radius: 8px; border: none; color: white; font-size: 11px; font-weight: 700; cursor: pointer; }
+.btn-cap { background: #475569; }
+.btn-rec { background: var(--danger); }
+.btn-close-grid { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; background: var(--danger); color: white; border: none; border-radius: 50%; cursor: pointer; font-weight: bold; }
+
+/* Bottom View */
+#multiView { position: absolute; left: 0; right: 0; bottom: 0; height: 260px; background: #0b1120; display: flex; gap: 0px; padding: 0px; overflow-x: auto; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div id="header">
+    <div class="brand">
+        <img src="https://www.thungsongcity.go.th/images/container-1/logo-1.png">
+        <div class="brand-text">CCTV WATER THUNG SONG</div>
+    </div>
+    <div class="header-tools">
+        <button class="btn-main btn-weather" onclick="openWeather()"><i class="fas fa-cloud-sun"></i> พยากรณ์อากาศ</button>
+        <button class="btn-main btn-grid" onclick="openGrid()"><i class="fas fa-th-large"></i> เช็คกล้องทั้งหมด</button>
+    </div>
+    <div id="clockArea">
+        <div id="clockDay" style="color:#94a3b8">--/--/----</div>
+        <div id="clockTime" style="color:var(--primary); font-size:24px; font-weight:800;">00:00:00</div>
+    </div>
+</div>
+
+<div id="weatherModal">
+    <div class="weather-card">
+        <button onclick="closeWeather()" style="position:absolute; top:25px; right:25px; background:none; border:none; color:#94a3b8; cursor:pointer; font-size:22px;"><i class="fas fa-times"></i></button>
+        <h2 style="margin:0; font-size:24px;">สภาพอากาศพื้นที่ทุ่งสง</h2>
+        <div id="w-desc" class="weather-badge">กำลังโหลด...</div>
+        <div id="w-temp" class="temp-big">--°</div>
+        
+        <div class="stats-row">
+            <div class="stat-box"><i class="fas fa-droplet"></i><div>ความชื้น</div><strong id="w-hum">--%</strong></div>
+            <div class="stat-box"><i class="fas fa-wind"></i><div>ลม</div><strong id="w-wind">-- m/s</strong></div>
+            <div class="stat-box"><i class="fas fa-umbrella"></i><div>โอกาสฝน</div><strong id="w-rain">--%</strong></div>
+        </div>
+
+        <div style="font-size:14px; font-weight:700; margin-bottom:15px;"><i class="fas fa-calendar-day"></i> พยากรณ์ล่วงหน้า 5 วัน</div>
+        <div class="forecast-scroll" id="forecastGrid"></div>
+    </div>
+</div>
+
+<div class="map-switcher">
+    <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
+    <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
+</div>
+
+<div id="sidebar" class="collapsed">
+    <div id="sideHeader" onclick="sidebar.classList.toggle('collapsed')">
+        <span>📷 รายชื่อกล้องและพิกัด</span>
+        <span id="sideIcon">▼</span>
+    </div>
+    <div id="cameraList"></div>
+</div>
+
+<div id="gridOverlay">
+    <button onclick="closeGrid()" style="position:absolute; top:20px; right:20px; background:var(--danger); color:white; border:none; padding:10px 22px; border-radius:12px; cursor:pointer; font-weight:800; z-index:10001;">✕ ปิดหน้าต่าง</button>
+    <div class="grid-layout" id="gridContainer"></div>
+</div>
+
+<div id="map"></div>
+<div id="multiView"></div>
+
+<script>
+// !!! สำคัญ: ใส่ API Key ของคุณที่นี่ !!!
+const API_KEY = '977c2d445743104688181d0eb326058a'; 
+const LAT = 8.1664, LON = 99.7043; // พิกัดทุ่งสง
+
+const cameras = [
+    {id:1, title:"คลองท่าเลา", lat:8.167421, lng:99.674183, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongThaLao.m3u8"},
+    {id:2, title:"คลองท่าโหลน", lat:8.166487, lng:99.704331, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongThaLhon.m3u8"},
+    {id:3, title:"คลองท่าแพ", lat:8.150880, lng:99.693299, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongThaPhae.m3u8"},
+    {id:4, title:"คลองท่าเลา-เขาปรีดี", lat:8.185210, lng:99.682489, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongThalaoKaopreedee.m3u8"},
+    {id:5, title:"คลองท่าโหลน-นาเหนือ", lat:8.170603, lng:99.689699, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongThalonNanuea.m3u8"},
+    {id:6, title:"คลองตม", lat:8.167839, lng:99.680826, stream:"https://tsgcctv.fortiddns.com:8088/hls/KhlongTom.m3u8"}
+];
+
+// Map Engine
+var satLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}');
+var topoLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png');
+var map = L.map('map', {zoomControl: false}).setView([LAT, LON], 14);
+satLayer.addTo(map);
+
+function switchLayer(type) {
+    if(type === 'sat') { map.addLayer(satLayer); map.removeLayer(topoLayer); document.getElementById('btn-sat').classList.add('active'); document.getElementById('btn-topo').classList.remove('active'); }
+    else { map.addLayer(topoLayer); map.removeLayer(satLayer); document.getElementById('btn-topo').classList.add('active'); document.getElementById('btn-sat').classList.remove('active'); }
+}
+
+function playStream(v, url){
+    if(Hls.isSupported()){ let h = new Hls(); h.loadSource(url); h.attachMedia(v); }
+    else { v.src = url; }
+}
+
+// Weather Engine
+async function openWeather() {
+    document.getElementById('weatherModal').style.display = 'flex';
+    const grid = document.getElementById('forecastGrid');
+    try {
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${LAT}&lon=${LON}&appid=${API_KEY}&units=metric&lang=th`);
+        const data = await res.json();
+        
+        const cur = data.list[0];
+        document.getElementById('w-temp').innerText = `${Math.round(cur.main.temp)}°`;
+        document.getElementById('w-desc').innerText = cur.weather[0].description;
+        document.getElementById('w-hum').innerText = `${cur.main.humidity}%`;
+        document.getElementById('w-wind').innerText = `${cur.wind.speed.toFixed(1)} m/s`;
+        document.getElementById('w-rain').innerText = `${Math.round(cur.pop * 100)}%`;
+
+        grid.innerHTML = '';
+        data.list.filter(i => i.dt_txt.includes("12:00:00")).forEach(day => {
+            const date = new Date(day.dt * 1000).toLocaleDateString('th-TH', {weekday: 'short'});
+            grid.innerHTML += `<div class="forecast-item">
+                <div style="color:#94a3b8; font-size:12px;">${date}</div>
+                <div style="color:#38bdf8; font-size:10px; margin:4px 0;"><i class="fas fa-umbrella"></i> ${Math.round(day.pop*100)}%</div>
+                <img src="https://openweathermap.org/img/wn/${day.weather[0].icon}@2x.png" width="40">
+                <div style="font-weight:700;">${Math.round(day.main.temp)}°</div>
+            </div>`;
+        });
+    } catch (e) { grid.innerHTML = "Error loading data. Check API Key."; }
+}
+function closeWeather() { document.getElementById('weatherModal').style.display = 'none'; }
+
+// Grid System
+function openGrid() {
+    const container = document.getElementById('gridContainer'); container.innerHTML = '';
+    document.getElementById('gridOverlay').style.display = 'block';
+    cameras.forEach((cam, i) => {
+        let box = document.createElement('div'); box.className = 'grid-box';
+        let vId = `gv-${i}`;
+        box.innerHTML = `
+            <div class="grid-label">${cam.title}</div>
+            <button class="btn-close-grid" onclick="this.parentElement.style.opacity='0.2'">✕</button>
+            <video id="${vId}" autoplay muted playsinline></video>
+            <div class="grid-actions">
+                <button class="btn-action btn-cap" onclick="doCapture('${vId}', '${cam.title}')">📸 จับภาพ</button>
+                <button class="btn-action btn-rec" id="rec-${vId}" onclick="toggleRec('${vId}', '${cam.title}')">🔴 MP4</button>
+            </div>`;
+        container.appendChild(box); playStream(document.getElementById(vId), cam.stream);
+    });
+}
+function closeGrid() { document.getElementById('gridOverlay').style.display = 'none'; }
+
+// Functions: Capture & Record
+function doCapture(vId, title) {
+    let v = document.getElementById(vId);
+    let c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    let a = document.createElement('a'); a.href = c.toDataURL(); a.download = `CAP_${title}_${Date.now()}.png`; a.click();
+}
+
+let recorders = {};
+function toggleRec(vId, title) {
+    const btn = document.getElementById(`rec-${vId}`);
+    if (recorders[vId]) { 
+        recorders[vId].stop(); delete recorders[vId]; 
+        btn.innerHTML = "🔴 MP4"; btn.style.background = "var(--danger)";
+    } else {
+        let s = document.getElementById(vId).captureStream();
+        let r = new MediaRecorder(s);
+        let ch = []; r.ondataavailable = e => ch.push(e.data);
+        r.onstop = () => { let a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(ch)); a.download = `REC_${title}.mp4`; a.click(); };
+        r.start(); recorders[vId] = r; 
+        btn.innerHTML = "⏹️ หยุด"; btn.style.background = "#fff"; btn.style.color = "#000";
+    }
+}
+
+// Initialize
+cameras.forEach(cam => {
+    let item = document.createElement("div");
+    item.className = "camera-item";
+    item.innerHTML = `<strong>${cam.title}</strong><small>พิกัด: ${cam.lat}, ${cam.lng}</small>`;
+    item.onclick = () => { map.setView([cam.lat, cam.lng], 17); };
+    document.getElementById("cameraList").appendChild(item);
+    
+    L.marker([cam.lat, cam.lng], {icon: L.icon({iconUrl: "https://i.ibb.co/TxG7KC9N/camera.png", iconSize: [34, 34]})}).addTo(map)
+    .bindPopup(`<b style="font-size:14px;">${cam.title}</b><br><button onclick="addMulti('${cam.title}','${cam.stream}')" style="width:100%; margin-top:8px; background:var(--primary); color:white; border:none; padding:8px; border-radius:8px; cursor:pointer; font-weight:700;">📹 เปิดดูภาพสด</button>`);
+});
+
+function updateClock(){
+    let d = new Date();
+    document.getElementById('clockDay').innerText = d.toLocaleDateString('th-TH', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    document.getElementById('clockTime').innerText = d.toLocaleTimeString('th-TH', { hour12:false });
+}
+setInterval(updateClock, 1000); updateClock();
+
+window.addMulti = (title, stream) => {
+    let box = document.createElement("div");
+    box.style = "width:320px; min-width:320px; background:var(--bg-card); border-radius:16px; padding:12px; border:1px solid var(--border); position:relative;";
+    box.innerHTML = `<button onclick="this.parentElement.remove()" style="position:absolute; top:8px; right:8px; background:var(--danger); color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer;">✕</button>
+        <div style="font-weight:700; font-size:13px; margin-bottom:8px; color:var(--primary);">${title}</div>
+        <video autoplay muted controls playsinline style="width:100%; border-radius:10px; background:#000;"></video>`;
+    document.getElementById("multiView").appendChild(box);
+    playStream(box.querySelector('video'), stream);
+};
+</script>
+</body>
+</html>

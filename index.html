@@ -27,7 +27,7 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 /* Header & Clock */
 #header {
     position: absolute; top: 0; left: 0; right: 0; height: 75px;
-    background: linear-gradient(90deg, #0f172a 0%, rgba(14, 165, 233, 0.15) 100%);
+    background: linear-gradient(90deg, rgba(15,23,42,0.92) 0%, rgba(14, 165, 233, 0.25) 100%);
     border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 2000; backdrop-filter: blur(10px);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -57,8 +57,8 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 }
 .meteogram-container img { width: 100%; height: auto; display: block; }
 
-/* Map & Sidebar */
-#map { position: absolute; top: 75px; bottom: 260px; left: 0; right: 0; z-index: 1; }
+/* Map (เต็มเฟรม) & Sidebar */
+#map { position: absolute; inset: 0; z-index: 1; }
 .map-switcher { position: absolute; top: 90px; right: 20px; z-index: 1000; background: var(--bg-card); border-radius: 12px; padding: 6px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 .map-btn { padding: 10px 15px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; font-size: 12px; font-weight: bold; text-align: left; }
 .map-btn.active { border-color: var(--primary); color: var(--primary); background: rgba(14, 165, 233, 0.1); }
@@ -83,15 +83,38 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 .btn-rec { background: var(--danger); transition: 0.3s; }
 .btn-rec.active { background: #fff; color: #000; box-shadow: 0 0 15px #fff; }
 
-/* Bottom View */
-#multiView { position: absolute; left: 0; right: 0; bottom: 0; height: 260px; background: #0b1120; display: flex; gap: 0px; padding: 0px; overflow-x: auto; border-top: 1px solid var(--border); }
+/* Live View Modal (คลิกไอคอนกล้อง) */
+#liveModal {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); z-index: 10010;
+    display: none; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 12px;
+}
+.live-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 640px; padding: 12px; position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+}
+.live-title { font-weight: 700; font-size: 15px; color: var(--primary); text-align: center; margin: 2px 36px 10px; }
+.live-close {
+    position: absolute; top: 8px; right: 8px; background: var(--danger); color: white; border: none;
+    border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 14px;
+}
+.live-video-wrap { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+.live-video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+
+@media (max-width: 700px) {
+    #header { padding: 0 10px; }
+    .brand-text { font-size: 0.8rem; }
+    .brand img { height: 36px; }
+    .btn-main { padding: 8px 10px; font-size: 11px; }
+    #clockArea { display: none; }
+}
 </style>
 </head>
 <body>
 
 <div id="header">
     <div class="brand">
-        <img src="https://www.thungsongcity.go.th/images/container-1/logo-1.png" alt="Logo">
+        <img src="https://www.thungsongcity.go.th/images/footer/logo.png" alt="Logo">
         <div class="brand-text">CCTV WATER THUNG SONG</div>
     </div>
     <div class="header-tools">
@@ -120,6 +143,16 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
     </div>
 </div>
 
+<div id="liveModal" onclick="if(event.target===this) closeLive()">
+    <div class="live-card">
+        <button class="live-close" onclick="closeLive()">✕</button>
+        <div class="live-title" id="liveTitle"></div>
+        <div class="live-video-wrap">
+            <video id="liveVideo" autoplay muted controls playsinline></video>
+        </div>
+    </div>
+</div>
+
 <div class="map-switcher">
     <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
     <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
@@ -139,7 +172,6 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 </div>
 
 <div id="map"></div>
-<div id="multiView"></div>
 
 <script>
 const cameras = [
@@ -163,8 +195,23 @@ function switchLayer(type) {
 }
 
 function playStream(v, url){
-    if(Hls.isSupported()){ let h = new Hls(); h.loadSource(url); h.attachMedia(v); }
-    else { v.src = url; }
+    if(Hls.isSupported()){ let h = new Hls(); h.loadSource(url); h.attachMedia(v); return h; }
+    else { v.src = url; return null; }
+}
+
+// Live View (คลิกไอคอนกล้อง -> แสดงภาพในกรอบ)
+let liveHls = null;
+function openLive(title, stream) {
+    closeLive();
+    document.getElementById('liveTitle').innerText = title;
+    document.getElementById('liveModal').style.display = 'flex';
+    liveHls = playStream(document.getElementById('liveVideo'), stream);
+}
+function closeLive() {
+    const v = document.getElementById('liveVideo');
+    if (liveHls) { liveHls.destroy(); liveHls = null; }
+    v.pause(); v.removeAttribute('src'); v.load();
+    document.getElementById('liveModal').style.display = 'none';
 }
 
 // Weather Engine (YR.no)
@@ -229,7 +276,7 @@ cameras.forEach(cam => {
     document.getElementById("cameraList").appendChild(item);
     
     L.marker([cam.lat, cam.lng], {icon: L.icon({iconUrl: "https://i.ibb.co/TxG7KC9N/camera.png", iconSize: [34, 34]})}).addTo(map)
-    .bindPopup(`<b style="font-size:14px;">${cam.title}</b><br><button onclick="addMulti('${cam.title}','${cam.stream}')" style="width:100%; margin-top:8px; background:var(--primary); color:white; border:none; padding:8px; border-radius:8px; cursor:pointer; font-weight:700;">📹 เปิดดูภาพสด</button>`);
+    .on('click', () => openLive(cam.title, cam.stream));
 });
 
 function updateClock(){
@@ -238,16 +285,6 @@ function updateClock(){
     document.getElementById('clockTime').innerText = d.toLocaleTimeString('th-TH', { hour12:false });
 }
 setInterval(updateClock, 1000); updateClock();
-
-window.addMulti = (title, stream) => {
-    let box = document.createElement("div");
-    box.style = "width:320px; min-width:320px; background:var(--bg-card); border-radius:16px; padding:12px; border:1px solid var(--border); position:relative;";
-    box.innerHTML = `<button onclick=\"this.parentElement.remove()\" style=\"position:absolute; top:8px; right:8px; background:var(--danger); color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer;\">✕</button>
-        <div style=\"font-weight:700; font-size:13px; margin-bottom:18px; color:var(--primary);\"><center>${title}</center></div>
-        <video autoplay muted controls playsinline style=\"width:100%; border-radius:10px; background:#000;\"></video>`;
-    document.getElementById("multiView").appendChild(box);
-    playStream(box.querySelector('video'), stream);
-};
 </script>
 </body>
 </html>

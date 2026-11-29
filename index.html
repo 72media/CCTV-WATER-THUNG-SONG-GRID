@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>CCTV WATER THUNG SONG | ระบบจัดการน้ำเทศบาลเมืองทุ่งสง</title>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
@@ -22,7 +22,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-dark); color: var(--text-primary); overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-dark); color: var(--text-primary); overflow: hidden; }
 
 /* Header & Clock */
 #header {
@@ -30,12 +30,12 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
     background: linear-gradient(90deg, rgba(15,23,42,0.92) 0%, rgba(14, 165, 233, 0.25) 100%);
     border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 2000; backdrop-filter: blur(10px);
 }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand img { height: 45px; }
 .brand-text { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.5px; }
 
 .header-tools { display: flex; gap: 10px; align-items: center; }
-.btn-main { padding: 10px 18px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+.btn-main { padding: 10px 18px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s; white-space: nowrap; font-family: inherit; }
 .btn-weather { background: rgba(14, 165, 233, 0.1); color: var(--primary); border: 1px solid var(--primary); }
 .btn-grid { background: var(--primary); color: white; }
 .btn-main:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); }
@@ -50,37 +50,78 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
     width: 95%; max-width: 900px; padding: 25px; position: relative;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
 }
-.weather-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.weather-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px; }
 .meteogram-container {
-    width: 100%; min-height: 350px; background: #000; border-radius: 12px; overflow-y: auto; overflow-x: hidden;
+    width: 100%; min-height: 350px; max-height: 70vh; background: #000; border-radius: 12px; overflow-y: auto; overflow-x: hidden;
     border: 1px solid rgba(255, 255, 255, 0.05);
 }
 .meteogram-container img { width: 100%; height: auto; display: block; }
 
-/* Map (เต็มเฟรม) & Sidebar */
+/* Map (เต็มเฟรม) */
 #map { position: absolute; inset: 0; z-index: 1; }
-.map-switcher { position: absolute; top: 90px; right: 20px; z-index: 1000; background: var(--bg-card); border-radius: 12px; padding: 6px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
-.map-btn { padding: 10px 15px; border: 2px solid transparent; border-radius: 8px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; font-size: 12px; font-weight: bold; text-align: left; }
+
+/* แถบเลือกชนิดแผนที่ - ยุบ/เปิด ขอบขวา */
+#mapPanel {
+    position: absolute; top: 90px; right: 0; z-index: 3000;
+    transform: translateX(100%); transition: transform 0.3s ease;
+}
+#mapPanel.open { transform: translateX(0); }
+#mapPanelBody {
+    background: var(--bg-card); border: 1px solid var(--border); border-right: none;
+    border-radius: 16px 0 0 16px; padding: 8px; display: flex; flex-direction: column; gap: 6px; width: 190px;
+}
+.map-btn { padding: 11px 12px; border: 2px solid transparent; border-radius: 10px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; font-size: 13px; font-weight: bold; text-align: left; font-family: inherit; white-space: nowrap; }
 .map-btn.active { border-color: var(--primary); color: var(--primary); background: rgba(14, 165, 233, 0.1); }
 
-#sidebar { position: absolute; top: 90px; left: 15px; width: 250px; background: var(--bg-card); border-radius: 16px; z-index: 3000; border: 1px solid var(--border); overflow: hidden; transition: 0.3s; }
-#sidebar.collapsed { max-height: 56px; }
-#sideHeader { padding: 16px 20px; cursor: pointer; display: flex; justify-content: space-between; font-weight: 700; background: rgba(255,255,255,0.02); }
-#cameraList { max-height: 40vh; overflow-y: auto; }
-.camera-item { padding: 14px 20px; border-bottom: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
-.camera-item:hover { background: rgba(14, 165, 233, 0.1); }
-.camera-item small { color: var(--primary); display: block; margin-top: 4px; font-family: monospace; }
+/* แถบรายชื่อกล้อง - ยุบ/เปิด ขอบซ้าย */
+#sidebar {
+    position: absolute; top: 90px; left: 0; width: min(260px, 75vw); z-index: 3000;
+    transform: translateX(-100%); transition: transform 0.3s ease;
+}
+#sidebar.open { transform: translateX(0); }
+#sideBody {
+    background: var(--bg-card); border: 1px solid var(--border); border-left: none;
+    border-radius: 0 16px 16px 0; overflow: hidden;
+}
+#sideHeader { padding: 14px 18px; font-weight: 700; font-size: 14px; background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border); }
+#cameraList { max-height: 50vh; overflow-y: auto; }
+.camera-item { padding: 12px 18px; border-bottom: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+.camera-item:last-child { border-bottom: none; }
+.camera-item:hover, .camera-item:active { background: rgba(14, 165, 233, 0.12); }
+.camera-item strong { font-size: 14px; }
+.camera-item small { color: var(--primary); display: block; margin-top: 3px; font-family: monospace; font-size: 11px; }
 
-/* Grid 3x2 Overlay */
-#gridOverlay { position: fixed; inset: 0; background: #000; z-index: 9999; display: none; padding: 20px; padding-top: 90px; }
-.grid-layout { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 15px; height: 100%; }
-.grid-box { background: #111; border-radius: 16px; border: 1px solid #333; position: relative; overflow: hidden; }
-.grid-box video { width: 100%; height: 100%; object-fit: cover; }
-.grid-label { position: absolute; top: 12px; left: 250px; background: rgba(0,0,255,0.7); padding: 5px 12px; border-radius: 8px; font-size: 12px; z-index: 10; border: 1px solid rgba(255,255,255,0.1); }
-.grid-actions { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 8px; z-index: 10; }
-.btn-action { padding: 7px 12px; border-radius: 8px; border: none; color: white; font-size: 11px; font-weight: 700; cursor: pointer; }
-.btn-cap { background: #475569; }
-.btn-rec { background: var(--danger); transition: 0.3s; }
+/* ปุ่มจับ (handle) ของแถบข้าง */
+.handle {
+    position: absolute; top: 0; width: 44px; height: 54px; background: var(--bg-card);
+    border: 1px solid var(--border); color: var(--primary); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 16px; padding: 0;
+}
+.handle i.chev { font-size: 10px; opacity: 0.8; }
+#sideHandle { left: 100%; border-left: none; border-radius: 0 12px 12px 0; }
+#mapHandle { right: 100%; border-right: none; border-radius: 12px 0 0 12px; }
+
+/* Grid Overlay (มัลติวิว) */
+#gridOverlay { position: fixed; inset: 0; background: #05080f; z-index: 9999; display: none; flex-direction: column; }
+#gridBar {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: #0b1120; border-bottom: 1px solid var(--border);
+}
+#gridBar .gtitle { font-weight: 800; font-size: 15px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+.btn-close-grid { background: var(--danger); color: white; border: none; padding: 9px 18px; border-radius: 10px; cursor: pointer; font-weight: 800; font-family: inherit; }
+#gridContainer { flex: 1; min-height: 0; padding: 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.grid-layout { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 14px; height: 100%; }
+.grid-box { background: #111; border-radius: 14px; border: 1px solid #2a3344; position: relative; overflow: hidden; min-height: 0; }
+.grid-box video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.grid-label {
+    position: absolute; top: 10px; left: 10px; max-width: calc(100% - 20px);
+    background: rgba(2, 132, 199, 0.85); padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    z-index: 10; border: 1px solid rgba(255,255,255,0.15); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.grid-actions { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 8px; z-index: 10; }
+.btn-action { padding: 8px 12px; border-radius: 8px; border: none; color: white; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit; backdrop-filter: blur(4px); }
+.btn-cap { background: rgba(71, 85, 105, 0.9); }
+.btn-rec { background: rgba(239, 68, 68, 0.92); transition: 0.3s; }
 .btn-rec.active { background: #fff; color: #000; box-shadow: 0 0 15px #fff; }
 
 /* Live View Modal (คลิกไอคอนกล้อง) */
@@ -101,12 +142,30 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 .live-video-wrap { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
 .live-video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 
+/* แท็บเล็ต: มัลติวิว 2 คอลัมน์ */
+@media (max-width: 1000px) {
+    #gridContainer { overflow-y: auto; }
+    .grid-layout { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; height: auto; }
+    .grid-box { aspect-ratio: 16 / 9; }
+    .grid-box video { object-fit: contain; }
+}
+
+/* มือถือ */
 @media (max-width: 700px) {
-    #header { padding: 0 10px; }
-    .brand-text { font-size: 0.8rem; }
-    .brand img { height: 36px; }
-    .btn-main { padding: 8px 10px; font-size: 11px; }
+    #header { height: 64px; padding: 0 10px; gap: 8px; }
+    .brand { gap: 8px; }
+    .brand img { height: 38px; }
+    .brand-text { font-size: 0.78rem; line-height: 1.15; letter-spacing: 0.2px; }
+    .header-tools { gap: 6px; }
+    .btn-main { padding: 0; width: 42px; height: 42px; justify-content: center; border-radius: 12px; font-size: 16px; }
+    .btn-text { display: none; }
     #clockArea { display: none; }
+    #sidebar, #mapPanel { top: 78px; }
+
+    .grid-layout { grid-template-columns: 1fr; gap: 12px; }
+    #gridContainer { padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .weather-card { padding: 16px; }
+    .weather-header { flex-direction: column; align-items: flex-start; }
 }
 </style>
 </head>
@@ -118,8 +177,8 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
         <div class="brand-text">CCTV WATER THUNG SONG</div>
     </div>
     <div class="header-tools">
-        <button class="btn-main btn-weather" onclick="openWeather()"><i class="fas fa-chart-area"></i> กราฟพยากรณ์อากาศ</button>
-        <button class="btn-main btn-grid" onclick="openGrid()"><i class="fas fa-th-large"></i> เช็คกล้อง (3x2)</button>
+        <button class="btn-main btn-weather" onclick="openWeather()" title="กราฟพยากรณ์อากาศ"><i class="fas fa-chart-area"></i><span class="btn-text">กราฟพยากรณ์อากาศ</span></button>
+        <button class="btn-main btn-grid" onclick="openGrid()" title="เช็คกล้อง (3x2)"><i class="fas fa-th-large"></i><span class="btn-text">เช็คกล้อง (3x2)</span></button>
     </div>
     <div id="clockArea">
         <div id="clockDay" style="color:#94a3b8; font-size: 12px;">--/--/----</div>
@@ -129,15 +188,15 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
 
 <div id="weatherModal">
     <div class="weather-card">
-        <button onclick="closeWeather()" style="position:absolute; top:20px; right:20px; background:none; border:none; color:#fff; cursor:pointer; font-size:20px; z-index:11;"><i class="fas fa-times"></i></button>
+        <button onclick="closeWeather()" style="position:absolute; top:14px; right:16px; background:none; border:none; color:#fff; cursor:pointer; font-size:20px; z-index:11;"><i class="fas fa-times"></i></button>
         <div class="weather-header">
-            <h2 style="margin:0; font-size:1.2rem; color:var(--primary);">กราฟแสดงพยากรณ์ อุณหภูมิ ฝน และลม ล่วงหน้า 48 ชั่วโมง อ.ทุ่งสง</h2>
+            <h2 style="margin:0; font-size:1.1rem; color:var(--primary); padding-right:28px;">กราฟแสดงพยากรณ์ อุณหภูมิ ฝน และลม ล่วงหน้า 48 ชั่วโมง อ.ทุ่งสง</h2>
             <div style="font-size:12px; color:#94a3b8;">ข้อมูลจาก YR.no (Meteogram)</div>
         </div>
         <div class="meteogram-container">
             <img id="meteogramImg" src="" alt="พยากรณ์อากาศ">
         </div>
-        <div style="margin-top:10px; font-size:15px; color:#19e033; text-align:center;">
+        <div style="margin-top:10px; font-size:14px; color:#19e033; text-align:center;">
             * สถาบันอุตุนิยมวิทยานอร์เวย์ (MET Norway)ดึงข้อมูลจากแบบจำลอง ECMWF *
         </div>
     </div>
@@ -153,22 +212,34 @@ body { margin: 0; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdan
     </div>
 </div>
 
-<div class="map-switcher">
-    <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
-    <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
+<!-- แถบเลือกชนิดแผนที่ (ขอบขวา) -->
+<div id="mapPanel">
+    <button class="handle" id="mapHandle" onclick="toggleMapPanel()" aria-label="ชนิดแผนที่">
+        <i class="fas fa-layer-group"></i><i class="fas fa-chevron-left chev" id="mapChev"></i>
+    </button>
+    <div id="mapPanelBody">
+        <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
+        <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
+    </div>
 </div>
 
-<div id="sidebar" class="collapsed">
-    <div id="sideHeader" onclick="sidebar.classList.toggle('collapsed')">
-        <span>📷 รายชื่อกล้องและพิกัด</span>
-        <span id="sideIcon">▼</span>
+<!-- แถบรายชื่อกล้อง (ขอบซ้าย) -->
+<div id="sidebar">
+    <button class="handle" id="sideHandle" onclick="toggleSidebar()" aria-label="รายชื่อกล้อง">
+        <i class="fas fa-video"></i><i class="fas fa-chevron-right chev" id="sideChev"></i>
+    </button>
+    <div id="sideBody">
+        <div id="sideHeader">📷 รายชื่อกล้องและพิกัด</div>
+        <div id="cameraList"></div>
     </div>
-    <div id="cameraList"></div>
 </div>
 
 <div id="gridOverlay">
-    <button onclick="closeGrid()" style="position:absolute; top:20px; right:20px; background:var(--danger); color:white; border:none; padding:10px 22px; border-radius:12px; cursor:pointer; font-weight:800; z-index:10001;">✕ ปิดหน้าต่าง</button>
-    <div class="grid-layout" id="gridContainer"></div>
+    <div id="gridBar">
+        <div class="gtitle"><i class="fas fa-th-large"></i> มัลติวิว 6 กล้อง</div>
+        <button class="btn-close-grid" onclick="closeGrid()">✕ ปิด</button>
+    </div>
+    <div id="gridContainer"><div class="grid-layout" id="gridInner"></div></div>
 </div>
 
 <div id="map"></div>
@@ -192,7 +263,28 @@ satLayer.addTo(map);
 function switchLayer(type) {
     if(type === 'sat') { map.addLayer(satLayer); map.removeLayer(topoLayer); document.getElementById('btn-sat').classList.add('active'); document.getElementById('btn-topo').classList.remove('active'); }
     else { map.addLayer(topoLayer); map.removeLayer(satLayer); document.getElementById('btn-topo').classList.add('active'); document.getElementById('btn-sat').classList.remove('active'); }
+    setPanel('mapPanel', 'mapChev', false);
 }
+
+// Side panels (ยุบ/เปิด)
+function setPanel(panelId, chevId, open) {
+    document.getElementById(panelId).classList.toggle('open', open);
+    const chev = document.getElementById(chevId);
+    const isLeft = panelId === 'sidebar';
+    chev.className = 'fas chev ' + ((open === isLeft) ? 'fa-chevron-left' : 'fa-chevron-right');
+}
+function toggleSidebar() {
+    const open = !document.getElementById('sidebar').classList.contains('open');
+    setPanel('sidebar', 'sideChev', open);
+    if (open) setPanel('mapPanel', 'mapChev', false);
+}
+function toggleMapPanel() {
+    const open = !document.getElementById('mapPanel').classList.contains('open');
+    setPanel('mapPanel', 'mapChev', open);
+    if (open) setPanel('sidebar', 'sideChev', false);
+}
+// แตะที่แผนที่ให้ยุบแถบทั้งสอง
+map.on('click', () => { setPanel('sidebar', 'sideChev', false); setPanel('mapPanel', 'mapChev', false); });
 
 function playStream(v, url){
     if(Hls.isSupported()){ let h = new Hls(); h.loadSource(url); h.attachMedia(v); return h; }
@@ -223,10 +315,12 @@ function openWeather() {
 }
 function closeWeather() { document.getElementById('weatherModal').style.display = 'none'; }
 
-// Grid System
+// Grid System (มัลติวิว)
+let gridHls = [];
 function openGrid() {
-    const container = document.getElementById('gridContainer'); container.innerHTML = '';
-    document.getElementById('gridOverlay').style.display = 'block';
+    const container = document.getElementById('gridInner'); container.innerHTML = '';
+    document.getElementById('gridOverlay').style.display = 'flex';
+    document.getElementById('gridContainer').scrollTop = 0;
     cameras.forEach((cam, i) => {
         let box = document.createElement('div'); box.className = 'grid-box';
         let vId = `gv-${i}`;
@@ -237,10 +331,17 @@ function openGrid() {
                 <button class="btn-action btn-cap" onclick="doCapture('${vId}', '${cam.title}')">📸 จับภาพ</button>
                 <button class="btn-action btn-rec" id="rec-${vId}" onclick="toggleRec('${vId}', '${cam.title}')">🔴 บันทึก MP4</button>
             </div>`;
-        container.appendChild(box); playStream(document.getElementById(vId), cam.stream);
+        container.appendChild(box);
+        const h = playStream(document.getElementById(vId), cam.stream);
+        if (h) gridHls.push(h);
     });
 }
-function closeGrid() { document.getElementById('gridOverlay').style.display = 'none'; }
+function closeGrid() {
+    Object.keys(recorders).forEach(k => { try { recorders[k].stop(); } catch(e){} delete recorders[k]; });
+    gridHls.forEach(h => { try { h.destroy(); } catch(e){} }); gridHls = [];
+    document.getElementById('gridInner').innerHTML = '';
+    document.getElementById('gridOverlay').style.display = 'none';
+}
 
 // Capture & Recording Functions
 function doCapture(vId, title) {
@@ -272,7 +373,10 @@ cameras.forEach(cam => {
     let item = document.createElement("div");
     item.className = "camera-item";
     item.innerHTML = `<strong>${cam.title}</strong><small>พิกัด: ${cam.lat}, ${cam.lng}</small>`;
-    item.onclick = () => { map.setView([cam.lat, cam.lng], 17); };
+    item.onclick = () => {
+        map.setView([cam.lat, cam.lng], 17);
+        if (window.innerWidth <= 700) setPanel('sidebar', 'sideChev', false);
+    };
     document.getElementById("cameraList").appendChild(item);
     
     L.marker([cam.lat, cam.lng], {icon: L.icon({iconUrl: "https://i.ibb.co/TxG7KC9N/camera.png", iconSize: [34, 34]})}).addTo(map)

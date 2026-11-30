@@ -72,6 +72,12 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
 }
 .map-btn { padding: 11px 12px; border: 2px solid transparent; border-radius: 10px; background: rgba(255,255,255,0.05); color: #94a3b8; cursor: pointer; font-size: 13px; font-weight: bold; text-align: left; font-family: inherit; white-space: nowrap; }
 .map-btn.active { border-color: var(--primary); color: var(--primary); background: rgba(14, 165, 233, 0.1); }
+.map-btn.radar-on { border-color: #22c55e; color: #22c55e; background: rgba(34, 197, 94, 0.12); }
+#radarControl { display: none; padding: 8px 10px 4px; border-top: 1px solid var(--border); margin-top: 2px; }
+#radarControl.show { display: block; }
+#radarControl label { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+#radarControl input[type=range] { width: 100%; accent-color: #22c55e; height: 28px; margin: 0; }
+#radarNote { font-size: 10px; color: #64748b; margin-top: 2px; }
 
 /* แถบรายชื่อกล้อง - ยุบ/เปิด ขอบซ้าย */
 #sidebar {
@@ -220,6 +226,12 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
     <div id="mapPanelBody">
         <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
         <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
+        <button class="map-btn" id="btn-radar" onclick="toggleRadar()">🌧️ เรดาร์เมืองคอน</button>
+        <div id="radarControl">
+            <label><span>ความโปร่งใส</span><span id="radarOpVal">60%</span></label>
+            <input type="range" id="radarOpacity" min="10" max="100" step="5" value="60" oninput="setRadarOpacity(this.value)">
+            <div id="radarNote">ภาพวนลูปจากเรดาร์ (semet.uk) อัปเดตทุก 5 นาที</div>
+        </div>
     </div>
 </div>
 
@@ -264,6 +276,31 @@ function switchLayer(type) {
     if(type === 'sat') { map.addLayer(satLayer); map.removeLayer(topoLayer); document.getElementById('btn-sat').classList.add('active'); document.getElementById('btn-topo').classList.remove('active'); }
     else { map.addLayer(topoLayer); map.removeLayer(satLayer); document.getElementById('btn-topo').classList.add('active'); document.getElementById('btn-sat').classList.remove('active'); }
     setPanel('mapPanel', 'mapChev', false);
+}
+
+// เรดาร์เมืองคอน (ภาพซ้อนทับ พร้อมปรับความโปร่งใส)
+const RADAR_URL = 'https://semet.uk/loop/NSTLoop.gif';
+const RADAR_BOUNDS = [[7.609341, 98.660541], [9.706494, 100.636021]]; // [[ใต้, ตะวันตก], [เหนือ, ตะวันออก]]
+let radarLayer = null, radarTimer = null, radarOpacity = 0.6;
+
+function toggleRadar() {
+    const btn = document.getElementById('btn-radar');
+    const ctrl = document.getElementById('radarControl');
+    if (radarLayer) {
+        map.removeLayer(radarLayer); radarLayer = null;
+        clearInterval(radarTimer); radarTimer = null;
+        btn.classList.remove('radar-on'); ctrl.classList.remove('show');
+    } else {
+        radarLayer = L.imageOverlay(RADAR_URL + '?t=' + Date.now(), RADAR_BOUNDS, {opacity: radarOpacity, interactive: false}).addTo(map);
+        map.fitBounds(RADAR_BOUNDS, {padding: [10, 10]});
+        radarTimer = setInterval(() => { if (radarLayer) radarLayer.setUrl(RADAR_URL + '?t=' + Date.now()); }, 5 * 60 * 1000);
+        btn.classList.add('radar-on'); ctrl.classList.add('show');
+    }
+}
+function setRadarOpacity(v) {
+    radarOpacity = v / 100;
+    document.getElementById('radarOpVal').innerText = v + '%';
+    if (radarLayer) radarLayer.setOpacity(radarOpacity);
 }
 
 // Side panels (ยุบ/เปิด)

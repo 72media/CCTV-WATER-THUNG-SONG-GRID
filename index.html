@@ -148,6 +148,17 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
 .live-video-wrap { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
 .live-video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 
+/* ดูภาพแผนที่แนวเขต/ลำคลอง (ซูมได้) */
+#mapImgModal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.95); z-index: 10020; display: none; flex-direction: column; }
+#mapImgBar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: #0b1120; border-bottom: 1px solid var(--border); }
+#mapImgBar .gtitle { font-weight: 800; font-size: 14px; color: var(--primary); }
+.zbtn { background: rgba(255,255,255,0.08); color: #fff; border: 1px solid var(--border); border-radius: 8px; width: 36px; height: 36px; cursor: pointer; font-size: 16px; font-family: inherit; }
+#mapImgStage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+#mapImgStage:active { cursor: grabbing; }
+#mapImgEl { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+#mapImgErr { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #94a3b8; font-size: 14px; }
+#mapImgHint { text-align: center; font-size: 11px; color: #64748b; padding: 6px; background: #0b1120; }
+
 /* แท็บเล็ต: มัลติวิว 2 คอลัมน์ */
 @media (max-width: 1000px) {
     #gridContainer { overflow-y: auto; }
@@ -208,6 +219,23 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
     </div>
 </div>
 
+<div id="mapImgModal">
+    <div id="mapImgBar">
+        <div class="gtitle">🗺️ แนวเขตและลำคลอง เทศบาลเมืองทุ่งสง</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+            <button class="zbtn" onclick="zoomMapImg(1.4)" aria-label="ขยาย">＋</button>
+            <button class="zbtn" onclick="zoomMapImg(1/1.4)" aria-label="ย่อ">－</button>
+            <button class="zbtn" onclick="fitMapImg()" aria-label="พอดีหน้าจอ"><i class="fas fa-expand"></i></button>
+            <button class="btn-close-grid" onclick="closeMapImg()" style="padding:8px 14px;">✕ ปิด</button>
+        </div>
+    </div>
+    <div id="mapImgStage">
+        <img id="mapImgEl" alt="แผนที่แนวเขตลำคลอง เทศบาลเมืองทุ่งสง" draggable="false">
+        <div id="mapImgErr">ไม่พบไฟล์ภาพ<br>กรุณาอัปโหลดไฟล์ assets/thungsong-boundary.jpg ขึ้น GitHub</div>
+    </div>
+    <div id="mapImgHint">ใช้สองนิ้วถ่างเพื่อซูม ลากเพื่อเลื่อน ดับเบิลคลิก/แตะสองครั้งเพื่อขยาย</div>
+</div>
+
 <div id="liveModal" onclick="if(event.target===this) closeLive()">
     <div class="live-card">
         <button class="live-close" onclick="closeLive()">✕</button>
@@ -227,6 +255,7 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
         <button class="map-btn active" id="btn-sat" onclick="switchLayer('sat')">🛰️ แผนที่ดาวเทียม</button>
         <button class="map-btn" id="btn-topo" onclick="switchLayer('topo')">⛰️ แผนที่ภูมิประเทศ</button>
         <button class="map-btn" id="btn-radar" onclick="toggleRadar()">🌧️ เรดาร์เมืองคอน</button>
+        <button class="map-btn" onclick="openMapImg()">🗺️ แผนที่แนวเขต/ลำคลอง</button>
         <div id="radarControl">
             <label><span>ความโปร่งใส</span><span id="radarOpVal">60%</span></label>
             <input type="range" id="radarOpacity" min="10" max="100" step="5" value="60" oninput="setRadarOpacity(this.value)">
@@ -302,6 +331,92 @@ function setRadarOpacity(v) {
     document.getElementById('radarOpVal').innerText = v + '%';
     if (radarLayer) radarLayer.setOpacity(radarOpacity);
 }
+
+// ภาพแผนที่แนวเขต/ลำคลอง (ซูม/เลื่อนได้)
+const MAP_IMG_SRC = 'assets/thungsong-boundary.jpg'; // ปรับชื่อไฟล์ตรงนี้ถ้าใช้ชื่ออื่น
+const mz = {s: 1, x: 0, y: 0, min: 1, max: 8};
+const mzPtrs = new Map();
+let mzLastDist = 0, mzLastMid = null, mzLastTap = 0;
+
+function applyMapImg() {
+    document.getElementById('mapImgEl').style.transform = `translate(${mz.x}px, ${mz.y}px) scale(${mz.s})`;
+}
+function fitMapImg() {
+    const stage = document.getElementById('mapImgStage'), img = document.getElementById('mapImgEl');
+    if (!img.naturalWidth) return;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    mz.s = mz.min = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    mz.max = mz.min * 8;
+    mz.x = (w - img.naturalWidth * mz.s) / 2;
+    mz.y = (h - img.naturalHeight * mz.s) / 2;
+    applyMapImg();
+}
+function zoomMapImgAt(cx, cy, factor) {
+    const ns = Math.min(mz.max, Math.max(mz.min, mz.s * factor));
+    const r = ns / mz.s;
+    mz.x = cx - (cx - mz.x) * r;
+    mz.y = cy - (cy - mz.y) * r;
+    mz.s = ns;
+    applyMapImg();
+}
+function zoomMapImg(factor) {
+    const stage = document.getElementById('mapImgStage');
+    zoomMapImgAt(stage.clientWidth / 2, stage.clientHeight / 2, factor);
+}
+function openMapImg() {
+    const img = document.getElementById('mapImgEl');
+    document.getElementById('mapImgModal').style.display = 'flex';
+    document.getElementById('mapImgErr').style.display = 'none';
+    img.onload = fitMapImg;
+    img.onerror = () => { img.style.display = 'none'; document.getElementById('mapImgErr').style.display = 'flex'; };
+    if (!img.getAttribute('src')) img.src = MAP_IMG_SRC; else fitMapImg();
+    setPanel('mapPanel', 'mapChev', false);
+}
+function closeMapImg() { document.getElementById('mapImgModal').style.display = 'none'; }
+
+(function initMapImgGestures() {
+    const stage = document.getElementById('mapImgStage');
+    const rel = e => { const r = stage.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+    stage.addEventListener('pointerdown', e => {
+        stage.setPointerCapture(e.pointerId);
+        mzPtrs.set(e.pointerId, rel(e));
+        if (mzPtrs.size === 1) {
+            const now = Date.now();
+            if (now - mzLastTap < 300) { // แตะสองครั้ง
+                const p = rel(e);
+                if (mz.s > mz.min * 1.5) fitMapImg(); else zoomMapImgAt(p.x, p.y, 2.5);
+            }
+            mzLastTap = now;
+        }
+        mzLastDist = 0; mzLastMid = null;
+    });
+    stage.addEventListener('pointermove', e => {
+        if (!mzPtrs.has(e.pointerId)) return;
+        const prev = mzPtrs.get(e.pointerId), cur = rel(e);
+        mzPtrs.set(e.pointerId, cur);
+        if (mzPtrs.size === 1) {
+            mz.x += cur.x - prev.x; mz.y += cur.y - prev.y; applyMapImg();
+        } else if (mzPtrs.size === 2) {
+            const [a, b] = [...mzPtrs.values()];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            const mid = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+            if (mzLastDist) {
+                mz.x += mid.x - mzLastMid.x; mz.y += mid.y - mzLastMid.y;
+                zoomMapImgAt(mid.x, mid.y, dist / mzLastDist);
+            }
+            mzLastDist = dist; mzLastMid = mid;
+        }
+    });
+    const end = e => { mzPtrs.delete(e.pointerId); mzLastDist = 0; mzLastMid = null; };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    stage.addEventListener('wheel', e => {
+        e.preventDefault();
+        const p = rel(e);
+        zoomMapImgAt(p.x, p.y, e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    }, {passive: false});
+    window.addEventListener('resize', () => { if (document.getElementById('mapImgModal').style.display === 'flex') fitMapImg(); });
+})();
 
 // Side panels (ยุบ/เปิด)
 function setPanel(panelId, chevId, open) {

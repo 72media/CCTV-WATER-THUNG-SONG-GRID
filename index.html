@@ -140,7 +140,14 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
     width: 100%; max-width: 640px; padding: 12px; position: relative;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
 }
-.live-title { font-weight: 700; font-size: 15px; color: var(--primary); text-align: center; margin: 2px 36px 10px; }
+.live-head { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; margin: 2px 40px 10px; min-height: 30px; }
+.live-title { font-weight: 700; font-size: 15px; color: var(--primary); text-align: center; margin: 0; }
+.street-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(250, 204, 21, 0.15); border: 1px solid #facc15; color: #facc15;
+    font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: 0.2s;
+}
+.street-btn:hover, .street-btn:active { background: #facc15; color: #0f172a; }
 .live-close {
     position: absolute; top: 8px; right: 8px; background: var(--danger); color: white; border: none;
     border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 14px;
@@ -239,7 +246,10 @@ body { margin: 0; height: 100vh; height: 100dvh; font-family: 'Segoe UI', Tahoma
 <div id="liveModal" onclick="if(event.target===this) closeLive()">
     <div class="live-card">
         <button class="live-close" onclick="closeLive()">✕</button>
-        <div class="live-title" id="liveTitle"></div>
+        <div class="live-head">
+            <div class="live-title" id="liveTitle"></div>
+            <a class="street-btn" id="liveStreet" href="#" target="_blank" rel="noopener noreferrer"><i class="fas fa-street-view"></i> สตรีทวิว</a>
+        </div>
         <div class="live-video-wrap">
             <video id="liveVideo" autoplay muted controls playsinline></video>
         </div>
@@ -445,9 +455,10 @@ function playStream(v, url){
 
 // Live View (คลิกไอคอนกล้อง -> แสดงภาพในกรอบ)
 let liveHls = null;
-function openLive(title, stream) {
+function openLive(title, stream, lat, lng) {
     closeLive();
     document.getElementById('liveTitle').innerText = title;
+    document.getElementById('liveStreet').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
     document.getElementById('liveModal').style.display = 'flex';
     liveHls = playStream(document.getElementById('liveVideo'), stream);
 }
@@ -532,7 +543,7 @@ cameras.forEach(cam => {
     document.getElementById("cameraList").appendChild(item);
     
     L.marker([cam.lat, cam.lng], {icon: L.icon({iconUrl: "https://i.ibb.co/TxG7KC9N/camera.png", iconSize: [34, 34]})}).addTo(map)
-    .on('click', () => openLive(cam.title, cam.stream));
+    .on('click', () => openLive(cam.title, cam.stream, cam.lat, cam.lng));
 });
 
 function updateClock(){
